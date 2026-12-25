@@ -320,6 +320,8 @@ export class MockGenerationRun {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace('/api/v1', '');
+    // The settings are answered apart (see mockModelSettings).
+    if (path.startsWith('/model-settings')) return route.fallback();
     // The course library is the server's own, with the courses a spec seeded;
     // materials are its own too, or `mockMaterials`'.
     if (/^\/(courses|folders|materials)(\/|$)/.test(path)) return route.fallback();
