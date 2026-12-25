@@ -291,9 +291,9 @@ test('parser changes while settings is open notify once and leave a transient ma
     page.locator('[data-testid="course-material-chip"][data-status="ready"]'),
   ).toHaveCount(3);
   await options.getByRole('button', { name: 'Done', exact: true }).click();
-  await options.getByRole('button', { name: 'All settings', exact: true }).click();
-  // Changed in another tab: the page reads the settings when it is told so.
+  // Settings reads the updated server view when its model section mounts.
   parser = 'unpdf';
+  await options.getByRole('button', { name: 'All settings', exact: true }).click();
   const toast = page.locator('[data-sonner-toast]');
   await expect(toast).toHaveCount(1);
   await expect(toast).toContainText("unpdf can't read this file type");
