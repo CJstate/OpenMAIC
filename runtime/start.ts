@@ -8,6 +8,7 @@
  */
 import { CONTRACT_VERSION } from '@/runtime/contract';
 import type { RuntimeIdentity } from '@/runtime/extensions';
+import { createAgent, deleteAgent, listAgents, updateAgent } from '@/runtime/handlers/agents';
 import { getCapabilities } from '@/runtime/handlers/capabilities';
 import {
   createCourse,
@@ -61,6 +62,14 @@ import {
   sendSessionMessage,
   streamSessionEvents,
 } from '@/runtime/handlers/sessions';
+import {
+  addSkill,
+  deleteSkill,
+  downloadSkill,
+  getSkill,
+  listSkills,
+} from '@/runtime/handlers/skills';
+import { getGenerationOptions, getUsage } from '@/runtime/handlers/usage';
 import type { Authenticator } from '@/runtime/server/auth';
 import {
   connectUrl,
@@ -165,6 +174,17 @@ const handlers: HandlerTable = {
   createMaterialFolder,
   renameMaterialFolder,
   deleteMaterialFolder,
+  listSkills,
+  addSkill,
+  getSkill,
+  downloadSkill,
+  deleteSkill,
+  listAgents,
+  createAgent,
+  updateAgent,
+  deleteAgent,
+  getUsage,
+  getGenerationOptions,
   streamNotifications,
 };
 

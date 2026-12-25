@@ -18,6 +18,7 @@ import { listText, nextStep, Output, outlineText, snapshotText, type Writer } fr
 import { LIST_COMMAND, type Resource } from './refusals';
 import { serve } from './serve';
 import { SESSION_COMMANDS } from './sessions';
+import { SKILL_COMMANDS } from './skills';
 import { localTarget, type Env } from './target';
 
 const HELP = `Usage: openmaic <command> [options]
@@ -94,7 +95,12 @@ const HELP = `Usage: openmaic <command> [options]
   folders delete <id>          Delete a folder. Its courses are not deleted:
                                they stay in the library, in no folder
 
-Whose courses, folders, materials and conversations these are:
+  skills list                  The skills the agent can follow
+  skills add <folder or zip>   Add a skill: a folder with a SKILL.md, or a zip of one.
+                               Only the SKILL.md is kept. Prints its id
+  skills remove <name>         Remove a skill you added
+
+Whose courses, folders, materials, conversations and skills these are:
   Those of this installation. The web app shows the same ones when it runs for a
   single user (OWNER_SINGLE_USER=true, the default under Docker Compose) or for
   one team (PERSISTENCE_SHARED_OWNER_ID). Otherwise each browser has its own:
@@ -271,10 +277,11 @@ const COMMANDS: Record<string, Command> = {
   ...SESSION_COMMANDS,
   ...MATERIAL_COMMANDS,
   ...LIBRARY_COMMANDS,
+  ...SKILL_COMMANDS,
 };
 
 /** The first words of the commands named by two. */
-const GROUPS = ['runs', 'sessions', 'materials', 'courses', 'folders'];
+const GROUPS = ['runs', 'sessions', 'materials', 'courses', 'folders', 'skills'];
 
 const GLOBAL_OPTIONS = {
   json: { type: 'boolean' },

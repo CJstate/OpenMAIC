@@ -85,7 +85,7 @@ export class MockApi {
             : { processing: 'done', textChars: 1200, pageCount: 3 }),
       };
     };
-    await this.page.route('**/api/generate-classroom/capabilities', (route) =>
+    await this.page.route('**/api/v1/generation-options', (route) =>
       route.fulfill({
         json: {
           success: true,

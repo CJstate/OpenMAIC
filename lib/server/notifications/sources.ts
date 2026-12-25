@@ -85,4 +85,6 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   sessions,
   materials,
   counted('material-folder'),
+  counted('skill'),
+  counted('agent'),
 ];

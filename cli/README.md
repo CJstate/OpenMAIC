@@ -134,10 +134,29 @@ openmaic folders delete <id>
   before the answer arrives, it is sent again with the same key, so it takes
   effect once.
 
+### Skills
+
+What the agent of the workbench can be told to follow. The runtime offers them
+with `OPENMAIC_AGENT_RUNTIME_ENABLED=true`.
+
+```bash
+openmaic skills list                           # those of OpenMAIC, then yours
+openmaic skills add ./my-notes                 # a folder with a SKILL.md; prints its id
+openmaic skills add my-notes-skill.zip         # as downloaded from the web app
+openmaic skills remove my-notes
+```
+
+- A skill is the text of its `SKILL.md`, which begins with its `name` (as
+  `my-notes`), `title` and `description`. Other files of the folder or the zip
+  are not kept. The file may take 1 MB, and its text 64 KB.
+- A skill is never overwritten: remove the one that has the name first. Those
+  that come with OpenMAIC cannot be removed.
+- `sessions new --skill <id>` takes the id that `skills list` shows.
+
 ### Whose library it is
 
-The CLI acts as the owner of this installation. Which library and conversations
-the web app shows depends on how it runs:
+The CLI acts as the owner of this installation. Which library, conversations and
+skills the web app shows depends on how it runs:
 
 | Web app | Library |
 | --- | --- |
@@ -168,6 +187,8 @@ else:
 | `courses list` | One `CourseList` with all courses, without `nextCursor` |
 | `courses show`, `folders list` | The `CourseSnapshot`, the `FolderList` |
 | The other `courses` and `folders` commands | The `CommandReceipt` |
+| `skills list` | The `SkillList` |
+| `skills add`, `remove` | The `CommandReceipt` |
 | `runs follow`, and `generate --follow` after its receipt | Each `GenerationEvent`, then `{ "type": "snapshot", "snapshot": … }` with the state it ended in. When old events are no longer kept, the `resync` frame and the snapshot of that moment come first |
 
 The types are those of `runtime/contract/generated/sdk.ts`. Text for people
@@ -182,7 +203,7 @@ as the runtime answered it.
 | 1 | Unexpected error, or `serve` could not start the runtime |
 | 2 | Wrong usage, a local file that cannot be read or written, or `courses delete`, `materials delete` or `sessions delete` without `--yes` |
 | 3 | No usable runtime: none is running, it did not come back, it refused the token, the connection file is unsafe or unreadable, or its contract does not fit this CLI |
-| 4 | The runtime refused the request, for example an unknown id, an outline that changed or a folder name that is taken |
+| 4 | The runtime refused the request, for example an unknown id, an outline that changed, a folder name that is taken or a file that is not a skill |
 | 5 | The generation followed paused on a failure, or ended without finishing its course. The agent followed failed or was stopped, or the conversation was deleted |
 | 6 | The agent followed waits for an answer |
 | 130 | Interrupted with Ctrl-C |

@@ -4,7 +4,7 @@ import type { RuntimeApiError } from '../runtime/contract/generated/sdk';
 import { plain } from './output';
 
 /** What a command works on. */
-export type Resource = 'generation' | 'course' | 'folder' | 'session' | 'material';
+export type Resource = 'generation' | 'course' | 'folder' | 'session' | 'material' | 'skill';
 
 export const LIST_COMMAND: Record<Resource, string> = {
   generation: 'openmaic runs list',
@@ -12,6 +12,7 @@ export const LIST_COMMAND: Record<Resource, string> = {
   folder: 'openmaic folders list',
   session: 'openmaic sessions list',
   material: 'openmaic materials list',
+  skill: 'openmaic skills list',
 };
 
 type Explanation = readonly [problem: string, nextStep?: string];
@@ -30,6 +31,7 @@ const NOT_FOUND: Record<Resource, Explanation> = {
   folder: ['There is no such folder in this library', `See the ids with: ${LIST_COMMAND.folder}`],
   session: ['There is no such conversation', `See the ids with: ${LIST_COMMAND.session}`],
   material: NO_MATERIAL,
+  skill: ['There is no such skill', `See the skills with: ${LIST_COMMAND.skill}`],
 };
 
 const FOLDER_NAME_TOO_LONG: Explanation = [
@@ -68,6 +70,14 @@ const EXPLANATIONS: Record<string, Explanation> = {
   MATERIAL_QUOTA_EXCEEDED: [
     'This library has as many materials as it can hold',
     'Delete one first: openmaic materials delete <id>',
+  ],
+  SKILL_DUPLICATE: [
+    'You already have a skill with this name, and it is not overwritten',
+    'Remove that one first: openmaic skills remove <name>',
+  ],
+  SKILL_LIMIT_REACHED: [
+    'You have as many skills as the runtime keeps for one owner',
+    'Remove one first: openmaic skills remove <name>',
   ],
   SESSION_NOT_ACTIVE: ['The agent is not working on this conversation: there is nothing to stop'],
   QUESTION_CLOSED: [
