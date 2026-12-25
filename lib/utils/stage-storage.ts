@@ -28,7 +28,8 @@ import {
   clearCurrentScene,
   getDocumentStore,
   loadCurrentScene,
-  mutateDocument,
+  withDocumentLock,
+  DocumentLockUnavailableError,
   saveCurrentScene,
   type AppDocument,
   type AppDocumentOutline,
@@ -555,72 +556,72 @@ async function performStageDeletion(stageId: string): Promise<void> {
   // out, so dropping the record here loses nothing but the record.
   clearPendingMediaAllocations(stageId);
   let documentDeleted = false;
+  const removeCourse = async () => {
+    const document = await getDocumentStore().loadDocument(stageId);
+    // Lock order: per-stage document lock, then the exclusive runtime epoch.
+    await withRuntimeStorageExclusiveLockUntilSettled(async (releaseCaller) => {
+      try {
+        // Collect scene ids before deletion so we can sweep per-scene localStorage
+        // keys (quiz draft / submitted answers / graded results).
+        const sceneIds = [...new Set(document?.scenes.map((s) => s.id) ?? [])];
+
+        await courseLibrary.deleteCourse(stageId);
+        documentDeleted = true;
+
+        // Local cache only, and intentionally after the authoritative
+        // delete: liveness for the globally keyed audio rows is proved
+        // against the documents that survive, which requires this one to
+        // already be gone. The registry entries the document named are
+        // released by the server's own pass once the grace elapses.
+        await clearStageMediaCache(stageId);
+
+        // Clear the device-scoped playback cursor. Runtime rows of every
+        // kind are removed by the all-kind cascade below.
+        try {
+          await clearCursor(stageId);
+        } catch (error) {
+          log.warn(`Failed to clear playback cursor for stage ${stageId}:`, error);
+        }
+        try {
+          await clearCurrentScene(stageId);
+        } catch (error) {
+          log.warn(`Failed to clear editor current scene for stage ${stageId}:`, error);
+        }
+
+        // Sweep quiz persistence keys for each deleted scene.
+        for (const sceneId of sceneIds) {
+          clearAllForScene(sceneId);
+        }
+
+        // Learner-runtime data is a separate store, so it is cascaded after
+        // the document: a runtime failure must not undo the deletion (the
+        // helper warns instead of throwing).
+        const runtimeDeletion = beginStageRuntimeDeletionSafely(stageId);
+        await runtimeDeletion.completion;
+        try {
+          await clearStageDrainWatermarks(stageId);
+        } catch (error) {
+          log.warn(`Failed to clear PBL drain watermarks for stage ${stageId}:`, error);
+        }
+
+        log.info(`Deleted stage: ${stageId}`);
+        releaseCaller(undefined);
+        // The public deletion remains bounded, but this callback deliberately
+        // retains the exclusive lock until a late runtime cascade can no longer
+        // delete data written after the caller was released.
+        await runtimeDeletion.settlement;
+      } catch (error) {
+        log.error('Failed to delete stage:', error);
+        throw error;
+      }
+    });
+  };
   try {
-    // storageSharedLockHeld: the cascade below holds the EXCLUSIVE epoch, which
-    // subsumes the shared one — the generation-guarded store must not re-acquire
-    // shared inside it (self-deadlock against our own exclusive hold).
-    await mutateDocument(
-      stageId,
-      async (document, store) =>
-        // Lock order: per-stage document lock, then the exclusive runtime epoch.
-        withRuntimeStorageExclusiveLockUntilSettled(async (releaseCaller) => {
-          try {
-            // Collect scene ids before deletion so we can sweep per-scene localStorage
-            // keys (quiz draft / submitted answers / graded results).
-            const sceneIds = [...new Set(document?.scenes.map((s) => s.id) ?? [])];
-
-            await store.deleteDocument(stageId);
-            documentDeleted = true;
-
-            // Local cache only, and intentionally after the authoritative
-            // delete: liveness for the globally keyed audio rows is proved
-            // against the documents that survive, which requires this one to
-            // already be gone. The registry entries the document named are
-            // released by the server's own pass once the grace elapses.
-            await clearStageMediaCache(stageId);
-
-            // Clear the device-scoped playback cursor. Runtime rows of every
-            // kind are removed by the all-kind cascade below.
-            try {
-              await clearCursor(stageId);
-            } catch (error) {
-              log.warn(`Failed to clear playback cursor for stage ${stageId}:`, error);
-            }
-            try {
-              await clearCurrentScene(stageId);
-            } catch (error) {
-              log.warn(`Failed to clear editor current scene for stage ${stageId}:`, error);
-            }
-
-            // Sweep quiz persistence keys for each deleted scene.
-            for (const sceneId of sceneIds) {
-              clearAllForScene(sceneId);
-            }
-
-            // Learner-runtime data is a separate store, so it is cascaded after
-            // the document: a runtime failure must not undo the deletion (the
-            // helper warns instead of throwing).
-            const runtimeDeletion = beginStageRuntimeDeletionSafely(stageId);
-            await runtimeDeletion.completion;
-            try {
-              await clearStageDrainWatermarks(stageId);
-            } catch (error) {
-              log.warn(`Failed to clear PBL drain watermarks for stage ${stageId}:`, error);
-            }
-
-            log.info(`Deleted stage: ${stageId}`);
-            releaseCaller(undefined);
-            // The public deletion remains bounded, but this callback deliberately
-            // retains the exclusive lock until a late runtime cascade can no longer
-            // delete data written after the caller was released.
-            await runtimeDeletion.settlement;
-          } catch (error) {
-            log.error('Failed to delete stage:', error);
-            throw error;
-          }
-        }),
-      { storageSharedLockHeld: true },
-    );
+    await withDocumentLock(stageId, removeCourse).catch((error: unknown) => {
+      // Without Web Locks (a page not served over HTTPS, an older webview) nothing ran yet.
+      if (error instanceof DocumentLockUnavailableError) return removeCourse();
+      throw error;
+    });
   } catch (error) {
     // If the deletion failed before the document was removed, the stage still
     // exists — lift the deleted flag so subsequent edits persist normally,

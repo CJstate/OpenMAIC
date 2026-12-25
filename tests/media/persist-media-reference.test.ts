@@ -148,7 +148,10 @@ describe('generated media reference write-back', () => {
   });
 
   it('permits reclamation only when no write was ever issued', async () => {
-    mocks.runtime = { loadDocument: vi.fn().mockRejectedValue(new Error('offline')) };
+    serve([sceneWithImage(1, 'gen_img_1')]);
+    runtime.before = () => {
+      throw new TypeError('Failed to fetch');
+    };
     const failure = await write().catch((error: unknown) => error);
     expect((failure as MediaReferenceWriteBackError).allocationRetained).toBe(false);
   });

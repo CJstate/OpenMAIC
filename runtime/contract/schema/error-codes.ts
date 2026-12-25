@@ -29,7 +29,10 @@ export const ERROR_CODES = {
 
   // Courses and folders.
   COURSE_CONFLICT: 'generic',
+  COURSE_DELETED: 'generic',
+  COURSE_EXISTS: 'generic',
   COURSE_GENERATING: 'generic',
+  COURSE_ID_TAKEN: 'generic',
   COURSE_NOT_FOUND: 'generic',
   COURSE_TOO_LARGE: 'generic',
   COURSE_VERSION_UNSUPPORTED: 'generic',

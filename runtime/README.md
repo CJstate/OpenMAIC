@@ -83,7 +83,8 @@ through one client, `lib/course-library-client.ts`. It reads every page of the
 list before it answers, and sends a command whose answer was lost once more with
 the same `Idempotency-Key`. Opening a course still uses
 `/api/persistence/**` and `/api/stages/{id}/**`; saving one goes through
-`POST /v1/courses/{id}/edit` (`lib/course-saving`).
+`POST /v1/courses/{id}/edit` and adding one with its content through
+`POST /v1/courses/{id}/create` (`lib/course-saving`).
 
 A page holds one notification stream (`lib/owner-notifications-client.ts`), and
 the course lists, the open course and the generation that produces it share it.
@@ -227,7 +228,7 @@ into an account. Used for another resource, action or content it answers
 is recorded in the transaction that applies the command: in `runtime_commands`,
 which every resource shares, or for generations in `generation_run_commands`.
 
-**Bodies.** At most 32 MiB for an edit of a course, 1 MiB for a command on a
+**Bodies.** At most 32 MiB for an edit of a course and for one added with its content, 1 MiB for a command on a
 generation and for a message, 64 KiB for every other one; the limit applies while the body is read (`413`). A `PUT`
 carries raw bytes instead of JSON, at most 8 MiB. Any other body that is not JSON or does
 not match the schema answers `400` and says where, not what it held.
@@ -345,6 +346,11 @@ missing or deleted course, answer `404 NOT_FOUND` without saying why.
   `remaining` names the pages to ask for next, and a single larger page comes
   alone. Loading more than 64 MiB at once is refused (`413 COURSE_TOO_LARGE`):
   one page of that size, or a course in an older format, which is migrated whole.
+- **`POST /v1/courses/{id}/create`** adds a course that comes with its content,
+  under an id its author chose: the guide course, or one an earlier version kept
+  in the browser. It never writes over a course. The refusal says who has the id:
+  this owner (`COURSE_EXISTS`), this owner until they deleted it
+  (`COURSE_DELETED`), or someone else (`COURSE_ID_TAKEN`).
 - **`POST /v1/courses/{id}/edit`** changes pages, the outline and the course's own
   fields together or not at all. Each page written or removed names the `seq` it
   was made from; a page that moved past it refuses the edit (`409

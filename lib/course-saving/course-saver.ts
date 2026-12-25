@@ -45,24 +45,23 @@ const outliving = new Set<string>();
 
 const byteLength = (text: string) => new TextEncoder().encode(text).byteLength;
 
+/** A small save goes on when the page closes while it is on its way. */
+export const savingFetch: typeof fetch = async (url, init) => {
+  const bytes = typeof init?.body === 'string' ? byteLength(init.body) : Infinity;
+  const keepalive = keepaliveBytes + bytes <= KEEPALIVE_BUDGET_BYTES;
+  const key = new Headers(init?.headers).get(IDEMPOTENCY_KEY_HEADER);
+  if (keepalive) keepaliveBytes += bytes;
+  if (keepalive && key) outliving.add(key);
+  try {
+    return await fetch(url, { ...init, credentials: 'include', keepalive });
+  } finally {
+    if (keepalive) keepaliveBytes -= bytes;
+    if (key) outliving.delete(key);
+  }
+};
+
 /** No token: the web server resolves the owner from the page's own identity. */
-const runtime = createRuntimeClient({
-  baseUrl: '/api',
-  fetch: async (url, init) => {
-    // A small save goes on when the page closes while it is on its way.
-    const bytes = typeof init?.body === 'string' ? byteLength(init.body) : Infinity;
-    const keepalive = keepaliveBytes + bytes <= KEEPALIVE_BUDGET_BYTES;
-    const key = new Headers(init?.headers).get(IDEMPOTENCY_KEY_HEADER);
-    if (keepalive) keepaliveBytes += bytes;
-    if (keepalive && key) outliving.add(key);
-    try {
-      return await fetch(url, { ...init, credentials: 'include', keepalive });
-    } finally {
-      if (keepalive) keepaliveBytes -= bytes;
-      if (key) outliving.delete(key);
-    }
-  },
-});
+const runtime = createRuntimeClient({ baseUrl: '/api', fetch: savingFetch });
 
 /** Where the pages being saved live: the store of the open course, or what a course left behind held. */
 export interface CourseSource {

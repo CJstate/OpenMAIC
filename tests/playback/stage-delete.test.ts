@@ -7,13 +7,13 @@ const { clearCursor } = vi.hoisted(() => ({
 vi.mock('@/lib/playback/cursor', () => ({ clearCursor }));
 vi.mock('@/lib/document-store', () => ({
   clearCurrentScene: vi.fn().mockResolvedValue(undefined),
-  mutateDocument: vi.fn(async (_stageId, work) =>
-    work(null, { deleteDocument: vi.fn().mockResolvedValue(undefined) }),
-  ),
+  withDocumentLock: async (_stageId: string, work: () => Promise<unknown>) => work(),
   getDocumentStore: vi.fn(() => ({
     loadDocument: vi.fn().mockResolvedValue(null),
-    deleteDocument: vi.fn().mockResolvedValue(undefined),
   })),
+}));
+vi.mock('@/lib/course-library-client', () => ({
+  courseLibrary: { deleteCourse: vi.fn().mockResolvedValue(undefined) },
 }));
 vi.mock('@/lib/runtime/store', () => ({
   beginStageRuntimeDeletionSafely: vi.fn(() => ({

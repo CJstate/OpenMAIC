@@ -142,6 +142,7 @@ type SdkTypes = {
   CourseScenes: Sdk.CourseScenes;
   CreateCourseBody: Sdk.CreateCourseBody;
   RenameCourseBody: Sdk.RenameCourseBody;
+  AddCourseBody: Sdk.AddCourseBody;
   EditCourseBody: Sdk.EditCourseBody;
   MoveCourseBody: Sdk.MoveCourseBody;
   Folder: Sdk.Folder;
