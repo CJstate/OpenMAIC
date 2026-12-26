@@ -141,19 +141,13 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('writers that interleave at random
         await tab.settle();
         for (let conflict = tab.conflicts()[0]; conflict; conflict = tab.conflicts()[0]) {
           questions += 1;
-          const { sceneId, kind, saver } = conflict;
+          const { sceneId } = conflict;
           const theirs = words((await stored()).titles[sceneId]);
           const mine = words(tab.title(sceneId));
           const keep = random(2) ? 'mine' : 'theirs';
           const [kept, dropped] = keep === 'mine' ? [mine, theirs] : [theirs, mine];
           dropped.filter((word) => !kept.includes(word)).forEach((word) => givenUp.add(word));
-          await tab.run(() => saver.settleConflict(conflict!, keep));
-          tab.run(() =>
-            tab.stage.markStagePersistenceDirty([
-              { kind: 'scene', sceneId },
-              ...(kind === 'changed' ? [] : [{ kind: 'structure' } as const]),
-            ]),
-          );
+          await tab.choose(conflict, keep);
           await tab.settle();
         }
       }
@@ -170,7 +164,9 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('writers that interleave at random
       );
       // The run was one worth making.
       expect(questions).toBeGreaterThan(0);
-      expect(written.size - givenUp.size).toBeGreaterThan(15);
+      // How many words are left depends on which pages the users deleted, and when.
+      expect(written.size).toBeGreaterThan(40);
+      expect(found.length).toBeGreaterThan(0);
 
       const again = await openTab(() => `anonymous_id=${visitor}`);
       await again.open(id);

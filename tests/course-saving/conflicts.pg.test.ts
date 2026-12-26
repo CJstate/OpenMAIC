@@ -81,17 +81,8 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('two writers of one course', () =>
     await vi.waitFor(() => expect(asked).toHaveLength(1));
     return asked[0] as PageConflict;
   };
-  /** What a click in the prompt does, in the tab that asked. */
   const choose = (who: Tab, conflict: PageConflict, keep: 'mine' | 'theirs') =>
-    who.run(async () => {
-      const { saver, sceneId, kind } = conflict;
-      await saver.settleConflict(conflict, keep);
-      who.stage.markStagePersistenceDirty([
-        { kind: 'scene', sceneId },
-        ...(kind === 'changed' ? [] : [{ kind: 'structure' } as const]),
-      ]);
-      await who.stage.flushStageSave();
-    });
+    who.choose(conflict, keep);
 
   async function bothRetitle() {
     const [one, two] = [await tab(), await tab()];
@@ -121,6 +112,24 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('two writers of one course', () =>
     await choose(two, conflict, 'mine');
     expect((await stored()).titles.a).toBe('By two');
     expect(two.stage.hasUnsavedSceneEdit(id, 'a')).toBe(false);
+  });
+
+  it('deletes a page that was deleted here while the question was open', async () => {
+    const { two, conflict } = await bothRetitle();
+    two.remove('a');
+    await two.settle();
+    expect((await stored()).ids).toEqual(['a', 'b', 'c']);
+    await choose(two, conflict, 'mine');
+    expect((await stored()).ids).toEqual(['b', 'c']);
+  });
+
+  it('brings back such a page when the other version is chosen', async () => {
+    const { two, conflict } = await bothRetitle();
+    two.remove('a');
+    await two.settle();
+    await choose(two, conflict, 'theirs');
+    expect(two.title('a')).toBe('By one');
+    expect(await stored()).toMatchObject({ ids: ['a', 'b', 'c'], titles: { a: 'By one' } });
   });
 
   it('takes the other version, and undo brings mine back', async () => {

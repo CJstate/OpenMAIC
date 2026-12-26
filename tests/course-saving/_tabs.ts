@@ -98,6 +98,8 @@ export interface Tab {
   readonly stage: typeof import('@/lib/store/stage');
   /** The questions about pages this tab has open. */
   conflicts(): PageConflict[];
+  /** What a click in the question does. */
+  choose(conflict: PageConflict, keep: 'mine' | 'theirs'): Promise<void>;
   /** Run something as this tab. */
   run<T>(work: () => T): T;
   /** Open the course as the classroom does. */
@@ -136,11 +138,17 @@ export async function openTab(cookie: () => string): Promise<Tab> {
     return import('@/lib/store/stage');
   });
   const { courseSaver } = await run(() => import('@/lib/course-saving/savers'));
+  const { saveAfterChoice } = await run(() => import('@/lib/course-saving/open-course'));
   const state = () => stage.useStageStore.getState();
   return {
     network,
     stage,
     conflicts: () => [...(courseSaver(state().stage?.id ?? '')?.conflicts.values() ?? [])],
+    choose: (conflict, keep) =>
+      run(async () => {
+        await conflict.saver.settleConflict(conflict, keep);
+        await saveAfterChoice(conflict);
+      }),
     run,
     open: (stageId) => run(() => state().loadFromStorage(stageId)),
     pages: () => [...state().scenes].sort((a, b) => a.order - b.order),

@@ -149,7 +149,9 @@ function newSource(saver: CourseSaver, initial: CourseContent) {
 /** Save what the user chose, now when the course is still open. */
 export async function saveAfterChoice(conflict: PageConflict): Promise<void> {
   const { saver, source, sceneId, kind } = conflict;
-  const structure = kind !== 'changed';
+  // A page deleted here while the question was open is one to remove now.
+  const structure =
+    kind !== 'changed' || !source.read().scenes.some((scene) => scene.id === sceneId);
   const isOpen =
     courseSaver(saver.stageId) === saver && useStageStore.getState().stage?.id === saver.stageId;
   if (isOpen) {
