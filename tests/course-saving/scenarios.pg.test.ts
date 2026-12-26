@@ -6,6 +6,8 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { error: toastError } }));
 vi.mock('@/lib/utils/chat-storage-lock', () => ({
   withRuntimeStorageSharedLock: (callback: () => unknown) => callback(),
   withRuntimeStorageExclusiveLockUntilSettled: (callback: () => unknown) => callback(),
@@ -50,6 +52,7 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('saving a course from the editor',
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     installTabFetch();
+    toastError.mockClear();
     const visitor = crypto.randomUUID();
     cookie = `anonymous_id=${visitor}`;
     ownerId = `anon:${visitor}`;
@@ -246,6 +249,23 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('saving a course from the editor',
     one.retitle('b', 'As a user');
     await one.settle();
     expect((await stored(user)).titles).toMatchObject({ a: 'As a visitor', b: 'As a user' });
+  });
+
+  it.each([
+    ['at once', false],
+    ['after a save', true],
+  ])('says so when the course is not this visitor’s any more, %s', async (_when, saved) => {
+    const one = await tab();
+    if (saved) {
+      one.retitle('a', 'Mine');
+      await one.settle();
+    }
+    cookie = `anonymous_id=${crypto.randomUUID()}`;
+    one.retitle('a', 'As someone else');
+    await expect(one.settle()).rejects.toMatchObject({ status: 404 });
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledOnce());
+    expect((await stored()).titles.a).toBe(saved ? 'Mine' : 'Page a');
+    expect(one.close()).toEqual({ asked: true });
   });
 
   it('saves a course stored in an older format', async () => {

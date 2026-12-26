@@ -289,6 +289,9 @@ export class CourseSaver {
   /** The pages as the server holds them now; one that is not in the course is left out. */
   private async readPages(ids: readonly string[]): Promise<Map<string, Scene>> {
     const manifest = await fetchStageManifest(this.stageId);
+    if (manifest.status === 'missing') {
+      throw new RuntimeApiError(404, 'NOT_FOUND', `No course ${this.stageId} of this owner`);
+    }
     if (manifest.status !== 'ok') {
       throw new Error(`Course ${this.stageId} could not be read (${manifest.status})`);
     }
